@@ -425,7 +425,6 @@ client.on('interactionCreate', async (interaction) => {
                         expires_at: expiresAt
                     });
                     if (wlErr && !String(wlErr.message || '').toLowerCase().includes('duplicate')) {
-                        // continue even on duplicate whitelist
                         console.warn('whitelist insert:', wlErr.message);
                     }
 
@@ -449,11 +448,12 @@ client.on('interactionCreate', async (interaction) => {
                         if (keyErr) throw keyErr;
                     }
 
+                    // ✅ UPDATED MESSAGE (exactly like 2nd image)
                     await interaction.channel.send(
                         `<@${targetUser.id}> You have been whitelisted!\n` +
-                        `Go to ${panelChannel} and click **Get Script** to receive your loader.\n` +
-                        `Or use this key: \`${userKey}\``
+                        `You can access the script via this message --> ${panelChannel}`
                     );
+
                     return interaction.editReply({
                         content: `✅ User whitelisted.\nKey: \`${userKey}\`\nThey must use this key (or Get Script from panel).`
                     });
@@ -581,18 +581,15 @@ client.on('interactionCreate', async (interaction) => {
                         });
                     }
 
-                    // Whitelists (duplicates may fail — try/catch per chunk soft)
                     try {
                         await insertInChunks('whitelists', whitelistData);
                     } catch (e) {
                         console.warn('mass whitelist partial:', e.message);
-                        // Fallback: insert one-by-one ignoring duplicates
                         for (const row of whitelistData) {
                             await supabase.from('whitelists').insert(row).then(() => {}).catch(() => {});
                         }
                     }
 
-                    // Only create keys for users who don't already have one for this script
                     const { data: existingKeys } = await supabase
                         .from('script_keys')
                         .select('discord_id')
