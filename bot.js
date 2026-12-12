@@ -899,4 +899,11 @@ client.on('interactionCreate', async (interaction) => {
     }
 });
 
-client.login(process.env.DISCORD_TOKEN);
+client.login(process.env.DISCORD_TOKEN).catch((err) => {
+    console.error('DISCORD LOGIN FAILED:', err.message);
+    console.error('Is DISCORD_TOKEN set?', !!process.env.DISCORD_TOKEN);
+});
+
+process.on('unhandledRejection', (err) => {
+    console.error('Unhandled:', err);
+});
