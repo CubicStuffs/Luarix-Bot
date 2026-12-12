@@ -171,17 +171,19 @@ client.on('interactionCreate', async (interaction) => {
 
             // /link
             if (interaction.commandName === 'link') {
+                await interaction.deferReply({ ephemeral: true });
+
                 const apiKey = interaction.options.getString('api_key');
                 const roleId = interaction.options.getRole('manager_role')?.id || null;
                 const guildId = interaction.guild?.id;
 
                 if (!guildId) {
-                    return interaction.reply({ content: '❌ This command can only be used in a server.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ This command can only be used in a server.' });
                 }
 
                 const { data: users } = await supabase.from('users').select('*').eq('api_key', apiKey).limit(1);
                 if (!users || users.length === 0) {
-                    return interaction.reply({ content: '❌ Invalid API Key. Make sure it exists on the Luarix dashboard.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ Invalid API Key. Make sure it exists on the Luarix dashboard.' });
                 }
 
                 const { data: existing } = await supabase
@@ -208,48 +210,49 @@ client.on('interactionCreate', async (interaction) => {
                     });
                 }
 
-                return interaction.reply({
-                    content: `✅ Successfully linked API Key \`${apiKey}\` to **this server**.\nManager role: ${roleId ? `<@&${roleId}>` : 'None'}`,
-                    ephemeral: true
+                return interaction.editReply({
+                    content: `✅ Successfully linked API Key \`${apiKey}\` to **this server**.\nManager role: ${roleId ? `<@&${roleId}>` : 'None'}`
                 });
             }
 
             // /unlink
             if (interaction.commandName === 'unlink') {
+                await interaction.deferReply({ ephemeral: true });
+
                 const guildId = interaction.guild?.id;
                 if (!guildId) {
-                    return interaction.reply({ content: '❌ Server only command.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ Server only command.' });
                 }
 
                 const link = await getGuildLink(guildId);
                 if (!link) {
-                    return interaction.reply({ content: '❌ No API key is linked to this server.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ No API key is linked to this server.' });
                 }
 
                 if (link.linked_by !== interaction.user.id) {
-                    return interaction.reply({ content: '❌ Only the person who linked the key can unlink it.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ Only the person who linked the key can unlink it.' });
                 }
 
                 await supabase.from('guild_links').delete().eq('guild_id', guildId);
-                return interaction.reply({ content: '✅ Successfully unlinked the API key from this server.', ephemeral: true });
+                return interaction.editReply({ content: '✅ Successfully unlinked the API key from this server.' });
             }
 
             async function requireManager() {
                 const guildId = interaction.guild?.id;
                 if (!guildId) {
-                    await interaction.reply({ content: '❌ Server only command.', ephemeral: true });
+                    await interaction.editReply({ content: '❌ Server only command.' });
                     return null;
                 }
 
                 const link = await getGuildLink(guildId);
                 if (!link) {
-                    await interaction.reply({ content: '❌ Please `/link` an API key in this server first.', ephemeral: true });
+                    await interaction.editReply({ content: '❌ Please `/link` an API key in this server first.' });
                     return null;
                 }
 
                 const manager = await isManager(interaction);
                 if (!manager) {
-                    await interaction.reply({ content: '❌ You need the manager role (or be the linker) to use this command.', ephemeral: true });
+                    await interaction.editReply({ content: '❌ You need the manager role (or be the linker) to use this command.' });
                     return null;
                 }
 
@@ -258,13 +261,15 @@ client.on('interactionCreate', async (interaction) => {
 
             // /createkey
             if (interaction.commandName === 'createkey') {
+                await interaction.deferReply({ ephemeral: true });
+
                 const link = await requireManager();
                 if (!link) return;
 
                 const days = interaction.options.getString('days');
                 const expiresAt = calculateExpiry(days);
                 if (expiresAt === undefined) {
-                    return interaction.reply({ content: '❌ Invalid days value. Use a number or `forever`.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ Invalid days value. Use a number or `forever`.' });
                 }
 
                 const { data: scripts } = await supabase
@@ -273,7 +278,7 @@ client.on('interactionCreate', async (interaction) => {
                     .eq('api_key', link.api_key);
 
                 if (!scripts || scripts.length === 0) {
-                    return interaction.reply({ content: "❌ No projects found for this server's API key.", ephemeral: true });
+                    return interaction.editReply({ content: "❌ No projects found for this server's API key." });
                 }
 
                 const selectMenu = new StringSelectMenuBuilder()
@@ -281,14 +286,12 @@ client.on('interactionCreate', async (interaction) => {
                     .setPlaceholder('Select a project')
                     .addOptions(scripts.map(s => ({ label: s.name, value: s.id })));
 
-                return interaction.reply({
+                return interaction.editReply({
                     content: '👇 **Select the project:**',
-                    components: [new ActionRowBuilder().addComponents(selectMenu)],
-                    ephemeral: true
+                    components: [new ActionRowBuilder().addComponents(selectMenu)]
                 });
             }
-
-            // /setpanel
+                        // /setpanel
             if (interaction.commandName === 'setpanel') {
                 await interaction.deferReply({ ephemeral: true });
 
@@ -520,14 +523,16 @@ client.on('interactionCreate', async (interaction) => {
 
             // /masswhitelist — whitelist + create script_keys for each member
             if (interaction.commandName === 'masswhitelist') {
+                await interaction.deferReply({ ephemeral: true });
+
                 const link = await getGuildLink(interaction.guild?.id);
                 if (!link) {
-                    return interaction.reply({ content: '❌ Please `/link` an API key first.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ Please `/link` an API key first.' });
                 }
 
                 const manager = await isManager(interaction);
                 if (!manager) {
-                    return interaction.reply({ content: '❌ You need manager permission.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ You need manager permission.' });
                 }
 
                 const targetRole = interaction.options.getRole('role');
@@ -536,11 +541,11 @@ client.on('interactionCreate', async (interaction) => {
                 const expiresAt = calculateExpiry(days);
 
                 if (scriptId === 'none' || expiresAt === undefined) {
-                    return interaction.reply({ content: '❌ Invalid project or days.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ Invalid project or days.' });
                 }
 
                 if (targetRole.id === interaction.guild.id) {
-                    return interaction.reply({ content: '❌ Cannot whitelist @everyone.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ Cannot whitelist @everyone.' });
                 }
 
                 const { data: scriptCheck } = await supabase
@@ -551,10 +556,8 @@ client.on('interactionCreate', async (interaction) => {
                     .single();
 
                 if (!scriptCheck) {
-                    return interaction.reply({ content: '❌ This project does not belong to this server.', ephemeral: true });
+                    return interaction.editReply({ content: '❌ This project does not belong to this server.' });
                 }
-
-                await interaction.deferReply({ ephemeral: true });
 
                 try {
                     const allMembers = await interaction.guild.members.fetch();
@@ -705,205 +708,4 @@ client.on('interactionCreate', async (interaction) => {
                     .select('*')
                     .eq('script_id', scriptId)
                     .eq('discord_id', interaction.user.id)
-                    .limit(1);
-                const userKey = userKeys && userKeys.length > 0 ? userKeys[0] : null;
-
-                const { data: userWhitelists } = await supabase.from('whitelists')
-                    .select('*')
-                    .eq('script_id', scriptId)
-                    .eq('discord_id', interaction.user.id);
-                const isWhitelisted = userWhitelists && userWhitelists.some(w => !w.expires_at || new Date(w.expires_at) > new Date());
-
-                const { data: script } = await supabase.from('scripts')
-                    .select('buyer_role_id, name')
-                    .eq('id', scriptId)
-                    .single();
-
-                // ========== GET SCRIPT ==========
-                if (action === 'script') {
-                    if (!userKey && !isWhitelisted) {
-                        return interaction.editReply({
-                            embeds: [new EmbedBuilder()
-                                .setTitle('Not whitelisted!')
-                                .setColor(0xef4444)
-                                .setDescription('You need to be whitelisted to get this script.\nIf you have a script key, click **Redeem Key**.')
-                            ]
-                        });
-                    }
-
-                    let finalKey = userKey ? userKey.key : null;
-
-                    if (!finalKey && isWhitelisted) {
-                        finalKey = genScriptKey();
-                        await supabase.from('script_keys').insert({
-                            key: finalKey,
-                            script_id: scriptId,
-                            discord_id: interaction.user.id,
-                            expires_at: null
-                        });
-                    }
-
-                    const loader = finalKey
-                        ? `script_key="${finalKey}";\nloadstring(game:HttpGet("https://getluarix.vercel.app/api/loader/${scriptId}"))()`
-                        : `loadstring(game:HttpGet("https://getluarix.vercel.app/api/loader/${scriptId}"))()`;
-
-                    return interaction.editReply({
-                        embeds: [new EmbedBuilder()
-                            .setTitle(`${script?.name || 'Script'} Loader`)
-                            .setColor(0xf5c518)
-                            .setDescription('```lua\n' + loader + '\n```\n**Use this exact key** — shared/wrong keys cause Invalid script_key.')
-                        ]
-                    });
-                }
-
-                // ========== GET ROLE ==========
-                if (action === 'role') {
-                    if (!userKey && !isWhitelisted) {
-                        return interaction.editReply({ content: 'You need to redeem a key or be whitelisted first!' });
-                    }
-
-                    if (!script?.buyer_role_id) {
-                        return interaction.editReply({ content: '❌ No buyer role is set for this project.' });
-                    }
-
-                    try {
-                        let member = interaction.member;
-                        if (!member || !member.roles) {
-                            member = await interaction.guild.members.fetch(interaction.user.id);
-                        }
-                        const role = interaction.guild.roles.cache.get(script.buyer_role_id);
-                        if (!role) {
-                            return interaction.editReply({ content: '❌ Buyer role not found in this server.' });
-                        }
-                        await member.roles.add(role.id);
-                        return interaction.editReply({ content: `✅ Role **${role.name}** given successfully!` });
-                    } catch (err) {
-                        console.error('Give role error:', err);
-                        return interaction.editReply({
-                            content: `❌ Failed to give role: ${err.message || 'Unknown error'}\nMake sure the bot has **Manage Roles** and its role is above the buyer role.`
-                        });
-                    }
-                }
-
-                // ========== RESET HWID ==========
-                if (action === 'reset') {
-                    if (!userKey && !isWhitelisted) {
-                        return interaction.editReply({ content: 'You need to redeem a key first!' });
-                    }
-
-                    let keyToReset = userKey ? userKey.key : null;
-                    if (!keyToReset && isWhitelisted) {
-                        const { data: vipKey } = await supabase.from('script_keys')
-                            .select('key')
-                            .eq('script_id', scriptId)
-                            .eq('discord_id', interaction.user.id)
-                            .limit(1);
-                        if (vipKey && vipKey.length > 0) keyToReset = vipKey[0].key;
-                    }
-
-                    if (keyToReset) {
-                        await supabase.from('script_keys').update({
-                            hwid: null,
-                            resets: (userKey?.resets || 0) + 1,
-                            last_reset: new Date().toISOString()
-                        }).eq('key', keyToReset);
-                    }
-                    return interaction.editReply({ content: '✅ Your HWID has been successfully reset!' });
-                }
-
-                // ========== GET STATS ==========
-                if (action === 'stats') {
-                    if (!userKey && !isWhitelisted) {
-                        return interaction.editReply({ content: 'You need to redeem a key first!' });
-                    }
-
-                    let statsKey = userKey;
-                    if (!statsKey && isWhitelisted) {
-                        const { data: vipKey } = await supabase.from('script_keys')
-                            .select('*')
-                            .eq('script_id', scriptId)
-                            .eq('discord_id', interaction.user.id)
-                            .limit(1);
-                        if (vipKey && vipKey.length > 0) statsKey = vipKey[0];
-                    }
-
-                    const embed = new EmbedBuilder()
-                        .setTitle('📊 Your Stats')
-                        .setColor(0xf5c518)
-                        .addFields(
-                            { name: 'Key', value: statsKey ? `\`${statsKey.key}\`` : 'Whitelisted (no key)', inline: false },
-                            { name: 'HWID', value: statsKey?.hwid || 'Not set', inline: true },
-                            { name: 'Resets', value: String(statsKey?.resets || 0), inline: true },
-                            { name: 'Expires', value: statsKey?.expires_at ? new Date(statsKey.expires_at).toLocaleDateString() : 'Never', inline: true }
-                        )
-                        .setFooter({ text: `Today at ${new Date().toLocaleTimeString()}` });
-
-                    return interaction.editReply({ embeds: [embed] });
-                }
-            }
-        }
-
-        // ==================== MODAL SUBMIT ====================
-        if (interaction.isModalSubmit()) {
-            if (interaction.customId.startsWith('modal_redeem_')) {
-                const scriptId = interaction.customId.split('_')[2];
-                const inputKey = interaction.fields.getTextInputValue('key_input').trim();
-
-                const { data: keyData } = await supabase.from('script_keys')
-                    .select('*')
-                    .eq('key', inputKey)
-                    .eq('script_id', scriptId)
-                    .limit(1);
-
-                if (!keyData || keyData.length === 0) {
-                    return interaction.reply({ content: '❌ Invalid key for this project.', ephemeral: true });
-                }
-
-                const key = keyData[0];
-                if (key.discord_id && key.discord_id !== interaction.user.id) {
-                    return interaction.reply({ content: '❌ This key has already been redeemed.', ephemeral: true });
-                }
-
-                await supabase.from('script_keys').update({ discord_id: interaction.user.id }).eq('key', inputKey);
-
-                let roleMsg = '';
-                try {
-                    const { data: script } = await supabase.from('scripts').select('buyer_role_id').eq('id', scriptId).single();
-                    if (script && script.buyer_role_id) {
-                        let member = interaction.member;
-                        if (!member || !member.roles) {
-                            member = await interaction.guild.members.fetch(interaction.user.id);
-                        }
-                        await member.roles.add(script.buyer_role_id);
-                        roleMsg = ' Buyer role has also been given.';
-                    }
-                } catch (err) {
-                    console.error('Auto role on redeem failed:', err.message);
-                    roleMsg = ' (Could not auto-give role — use Get Role button or check bot permissions.)';
-                }
-
-                return interaction.reply({
-                    content: '✅ Successfully redeemed key! You now have access to the script.' + roleMsg,
-                    ephemeral: true
-                });
-            }
-        }
-
-    } catch (err) {
-        console.error('Interaction Error:', err);
-        if (interaction.replied || interaction.deferred) {
-            await interaction.followUp({ content: '❌ An error occurred.', ephemeral: true }).catch(() => {});
-        } else {
-            await interaction.reply({ content: '❌ An error occurred.', ephemeral: true }).catch(() => {});
-        }
-    }
-});
-
-client.login(process.env.DISCORD_TOKEN).catch((err) => {
-    console.error('DISCORD LOGIN FAILED:', err.message);
-    console.error('Is DISCORD_TOKEN set?', !!process.env.DISCORD_TOKEN);
-});
-
-process.on('unhandledRejection', (err) => {
-    console.error('Unhandled:', err);
-});
+         
