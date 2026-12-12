@@ -169,7 +169,7 @@ client.on('interactionCreate', async (interaction) => {
         // ==================== SLASH COMMANDS ====================
         if (interaction.isChatInputCommand()) {
 
-            // /link
+                        // /link
             if (interaction.commandName === 'link') {
                 await interaction.deferReply({ ephemeral: true });
 
